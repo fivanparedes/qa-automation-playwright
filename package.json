@@ -1,0 +1,17 @@
+{
+  "name": "qa-automation-playwright",
+  "version": "1.0.0",
+  "description": "Proyecto de QA Automation con Playwright y TypeScript sobre Sauce Demo",
+  "main": "index.js",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.10"
+  }
+}
