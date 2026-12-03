@@ -45,7 +45,8 @@ También se puede usar `npm test`.
 ```
 qa-automation-playwright/
 ├── tests/
-│   └── sanity.spec.ts     # Sanity test
+│   ├── sanity.spec.ts     # Sanity test (preentrega 1)
+│   └── saucedemo.spec.ts  # Suite funcional (preentrega 2)
 ├── playwright.config.ts   # Configuración de Playwright
 ├── package.json
 ├── package-lock.json
@@ -59,6 +60,7 @@ En `playwright.config.ts`:
 
 - `baseURL`: `https://www.saucedemo.com/`
 - `screenshot: 'only-on-failure'`: guarda una captura en `test-results/` cuando una prueba falla.
+- `testIdAttribute: 'data-test'`: Sauce Demo identifica sus elementos con `data-test`, así `getByTestId()` lo usa en lugar del `data-testid` por defecto.
 - Proyectos: `chromium` y `firefox`.
 
 ## Sanity Test
@@ -71,3 +73,38 @@ En `playwright.config.ts`:
 4. Valida que los campos `Username` y `Password` estén visibles.
 
 Si alguna de estas validaciones falla, la aplicación no está en condiciones de ser probada en profundidad.
+
+## Suite funcional (preentrega 2)
+
+**Aplicación automatizada:** [Sauce Demo (Swag Labs)](https://www.saucedemo.com/), una tienda de práctica con login, listado de productos y carrito.
+
+`tests/saucedemo.spec.ts` contiene 7 tests independientes:
+
+| Grupo | Test | Qué valida |
+|-------|------|------------|
+| Login | Smoke: la pantalla de login muestra sus elementos principales | Título, campos editables y botón `Login` habilitado |
+| Login | Login exitoso con credenciales válidas | Redirección a `inventory.html`, título `Products` y 6 productos |
+| Login | Login con contraseña inválida | Aparece el mensaje de error y no se navega al inventario |
+| Login | Login sin usuario | Mensaje `Username is required` |
+| Inventario | Agregar un producto al carrito | El contador del carrito muestra `1` y el botón cambia a `Remove` |
+| Inventario | Quitar un producto del carrito | El producto desaparece del carrito y el contador se oculta |
+| Inventario | Ordenar por precio de menor a mayor | El primer producto pasa a ser el más barato (`$7.99`) |
+
+### Buenas prácticas aplicadas
+
+- **Locators semánticos:** `getByRole()`, `getByPlaceholder()` y `getByText()`. Solo se usa `getByTestId()` donde el elemento no tiene rol ni texto accesible (icono y contador del carrito, nombres y precios del listado).
+- **Assertions web-first:** `toBeVisible()`, `toHaveText()`, `toContainText()`, `toHaveURL()`, `toHaveCount()`, `toHaveValue()`, `toBeEnabled()` y `toBeEditable()`. No se usan `waitForTimeout()` ni pausas fijas.
+- **Independencia:** un `test.beforeEach()` navega a la página de login antes de cada test, y los tests de inventario inician sesión en su propio `beforeEach()`. Sauce Demo guarda el carrito en el `localStorage` del navegador, y Playwright crea un contexto nuevo para cada test, así que el carrito siempre arranca vacío y no queda estado en ningún servidor.
+
+### Ejecutar la suite
+
+```bash
+npx playwright test                                   # toda la suite, en Chromium y Firefox
+npx playwright test tests/saucedemo.spec.ts           # solo la suite funcional
+npx playwright test -g "login exitoso"                # un test individual, por nombre
+npx playwright test --project=chromium --headed       # un navegador, mostrando la ventana
+```
+
+### Datos de prueba
+
+Se usa el usuario `standard_user` con la contraseña `secret_sauce`. Son credenciales públicas de práctica que la propia página de Sauce Demo muestra en su pantalla de login; no son datos sensibles. No hace falta ninguna otra configuración.
