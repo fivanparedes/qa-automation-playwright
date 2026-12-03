@@ -19,8 +19,10 @@ Proyecto de automatización de pruebas end-to-end con **Playwright Test** y **Ty
 ```bash
 git clone <URL-del-repositorio>
 cd qa-automation-playwright
-npm install
+npm ci        # instala exactamente las versiones de package-lock.json (o npm install)
 ```
+
+> Si aparece `playwright: not found`, faltan las dependencias: ejecutá `npm ci` dentro de la carpeta del proyecto antes de correr los tests. Usá siempre `npx playwright ...` o `npm test`, que toman Playwright de `node_modules`.
 
 Instalar los navegadores de Playwright:
 
@@ -47,6 +49,8 @@ qa-automation-playwright/
 ├── tests/
 │   ├── sanity.spec.ts     # Sanity test (preentrega 1)
 │   └── saucedemo.spec.ts  # Suite funcional (preentrega 2)
+├── docs/
+│   └── reporte.png        # Captura del reporte HTML
 ├── playwright.config.ts   # Configuración de Playwright
 ├── package.json
 ├── package-lock.json
@@ -108,3 +112,11 @@ npx playwright test --project=chromium --headed       # un navegador, mostrando 
 ### Datos de prueba
 
 Se usa el usuario `standard_user` con la contraseña `secret_sauce`. Son credenciales públicas de práctica que la propia página de Sauce Demo muestra en su pantalla de login; no son datos sensibles. No hace falta ninguna otra configuración.
+
+## Reporte de ejecución
+
+Ejecución verificada desde cero (clon limpio → `npm ci` → `npx playwright install chromium firefox` → `npx playwright test`): **16 tests aprobados** (8 tests × Chromium y Firefox).
+
+![Reporte HTML de Playwright](docs/reporte.png)
+
+Para ver el reporte de tu propia ejecución: `npx playwright show-report`.
