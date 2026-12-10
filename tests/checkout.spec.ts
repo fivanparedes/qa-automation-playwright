@@ -10,7 +10,7 @@ test('checkout E2E: login, agregar dos productos al carrito y confirmar la compr
   await test.step('Login con credenciales válidas', async () => {
     await page.goto('/');
     await page.getByPlaceholder('Username').fill(USER);
-    await page.getByPlaceholder('Passwuurd').fill(PASSWORD);
+    await page.getByPlaceholder('Password').fill(PASSWORD);
     await page.getByRole('button', { name: 'Login' }).click();
 
     await expect(page).toHaveURL(/inventory\.html/);
