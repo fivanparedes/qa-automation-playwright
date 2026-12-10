@@ -11,7 +11,7 @@ export default defineConfig({
     baseURL: 'https://www.saucedemo.com/',
     testIdAttribute: 'data-test', // Sauce Demo usa data-test en lugar de data-testid
     screenshot: 'only-on-failure',
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },

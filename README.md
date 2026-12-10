@@ -48,9 +48,12 @@ También se puede usar `npm test`.
 qa-automation-playwright/
 ├── tests/
 │   ├── sanity.spec.ts     # Sanity test (preentrega 1)
-│   └── saucedemo.spec.ts  # Suite funcional (preentrega 2)
+│   ├── saucedemo.spec.ts  # Suite funcional (preentrega 2)
+│   └── checkout.spec.ts   # Flujo E2E de compra (preentrega 3)
 ├── docs/
-│   └── reporte.png        # Captura del reporte HTML
+│   ├── reporte.png                   # Captura del reporte HTML
+│   ├── diagnostico-preentrega-3.md   # Diagnóstico de un fallo con Trace Viewer
+│   └── trace-viewer-fallo.png        # Captura de Trace Viewer
 ├── playwright.config.ts   # Configuración de Playwright
 ├── package.json
 ├── package-lock.json
@@ -64,6 +67,7 @@ En `playwright.config.ts`:
 
 - `baseURL`: `https://www.saucedemo.com/`
 - `screenshot: 'only-on-failure'`: guarda una captura en `test-results/` cuando una prueba falla.
+- `trace: 'retain-on-failure'`: graba una traza (`trace.zip`) de cada test y la conserva en `test-results/` solo si el test falla.
 - `testIdAttribute: 'data-test'`: Sauce Demo identifica sus elementos con `data-test`, así `getByTestId()` lo usa en lugar del `data-testid` por defecto.
 - Proyectos: `chromium` y `firefox`.
 
@@ -112,6 +116,47 @@ npx playwright test --project=chromium --headed       # un navegador, mostrando 
 ### Datos de prueba
 
 Se usa el usuario `standard_user` con la contraseña `secret_sauce`. Son credenciales públicas de práctica que la propia página de Sauce Demo muestra en su pantalla de login; no son datos sensibles. No hace falta ninguna otra configuración.
+
+## Flujo E2E de compra (preentrega 3)
+
+`tests/checkout.spec.ts` automatiza una compra completa en Sauce Demo, organizada con `test.step()`:
+
+1. **Login** con `standard_user` / `secret_sauce` y verificación del inventario.
+2. **Selección de productos:** agrega `Sauce Labs Backpack` y `Sauce Labs Bike Light`; el contador del carrito muestra `2`.
+3. **Validación intermedia:** en el carrito están exactamente esos dos productos.
+4. **Datos del comprador:** completa nombre, apellido y código postal.
+5. **Resumen:** comprueba los productos y el subtotal (`Item total: $39.98`) y presiona `Finish`.
+6. **Confirmación:** la URL es `checkout-complete.html`, aparece `Thank you for your order!` y el carrito queda vacío.
+
+Usa los mismos locators semánticos y assertions web-first que la suite anterior, sin `waitForTimeout()`.
+
+### Ejecutar el flujo E2E
+
+```bash
+npx playwright test tests/checkout.spec.ts                      # Chromium y Firefox
+npx playwright test tests/checkout.spec.ts --project=chromium --headed
+```
+
+### Capturas y trazas
+
+Con la configuración de `playwright.config.ts` (`screenshot: 'only-on-failure'` y `trace: 'retain-on-failure'`), cuando un test falla queda en `test-results/<carpeta-del-test>/`:
+
+- `test-failed-1.png`: captura de la pantalla en el momento del fallo.
+- `trace.zip`: traza completa (acciones, snapshots del DOM, red, consola).
+
+Para abrir la traza:
+
+```bash
+npx playwright show-trace test-results/<carpeta-del-test>/trace.zip
+# o desde el reporte HTML:
+npx playwright show-report
+```
+
+`test-results/` y `playwright-report/` están en `.gitignore`: las trazas no se suben al repositorio.
+
+### Diagnóstico de un fallo
+
+Se provocó un fallo intencional en el flujo E2E y se analizó con Trace Viewer. El análisis está en [docs/diagnostico-preentrega-3.md](docs/diagnostico-preentrega-3.md).
 
 ## Reporte de ejecución
 
