@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { env } from './config/env';
 
 export default defineConfig({
   testDir: './tests',
@@ -8,7 +9,7 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
-    baseURL: 'https://www.saucedemo.com/',
+    baseURL: env.baseURL,
     testIdAttribute: 'data-test', // Sauce Demo usa data-test en lugar de data-testid
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',

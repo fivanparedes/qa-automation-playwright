@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
+import { env } from '../config/env';
 
-// Credenciales públicas de práctica, publicadas en la propia página de Sauce Demo.
-const USER = 'standard_user';
-const PASSWORD = 'secret_sauce';
+const USER = env.user;
+const PASSWORD = env.password;
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');

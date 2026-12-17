@@ -24,6 +24,12 @@ npm ci        # instala exactamente las versiones de package-lock.json (o npm in
 
 > Si aparece `playwright: not found`, faltan las dependencias: ejecutá `npm ci` dentro de la carpeta del proyecto antes de correr los tests. Usá siempre `npx playwright ...` o `npm test`, que toman Playwright de `node_modules`.
 
+Configurar las variables de entorno (opcional):
+
+```bash
+cp .env.example .env
+```
+
 Instalar los navegadores de Playwright:
 
 ```bash
@@ -46,15 +52,25 @@ También se puede usar `npm test`.
 
 ```
 qa-automation-playwright/
+├── pages/                 # Page Objects: locators y acciones de cada página
+│   ├── LoginPage.ts
+│   ├── InventoryPage.ts
+│   ├── CartPage.ts
+│   └── CheckoutPage.ts
+├── fixtures/
+│   └── baseTest.ts        # test extendido con test.extend() que entrega los Page Objects
+├── config/
+│   └── env.ts             # Lee las variables de entorno (.env) con valores por defecto
 ├── tests/
 │   ├── sanity.spec.ts     # Sanity test (preentrega 1)
 │   ├── saucedemo.spec.ts  # Suite funcional (preentrega 2)
-│   └── checkout.spec.ts   # Flujo E2E de compra (preentrega 3)
+│   └── checkout.spec.ts   # Flujo E2E de compra (preentrega 3, refactorizado en la 4)
 ├── docs/
 │   ├── reporte.png                   # Captura del reporte HTML
 │   ├── diagnostico-preentrega-3.md   # Diagnóstico de un fallo con Trace Viewer
 │   └── trace-viewer-fallo.png        # Captura de Trace Viewer
 ├── playwright.config.ts   # Configuración de Playwright
+├── .env.example           # Variables de entorno documentadas (sin datos sensibles)
 ├── package.json
 ├── package-lock.json
 ├── .gitignore
@@ -65,7 +81,7 @@ qa-automation-playwright/
 
 En `playwright.config.ts`:
 
-- `baseURL`: `https://www.saucedemo.com/`
+- `baseURL`: se toma de `BASE_URL` (por defecto `https://www.saucedemo.com/`) a través de `config/env.ts`.
 - `screenshot: 'only-on-failure'`: guarda una captura en `test-results/` cuando una prueba falla.
 - `trace: 'retain-on-failure'`: graba una traza (`trace.zip`) de cada test y la conserva en `test-results/` solo si el test falla.
 - `testIdAttribute: 'data-test'`: Sauce Demo identifica sus elementos con `data-test`, así `getByTestId()` lo usa en lugar del `data-testid` por defecto.
@@ -77,7 +93,7 @@ En `playwright.config.ts`:
 
 1. Navega a la `baseURL`.
 2. Valida que el título de la página sea `Swag Labs`.
-3. Localiza el botón de login (`#login-button`) y valida que esté visible y diga `Login`.
+3. Valida que el botón de login (`getByRole('button', { name: 'Login' })`) esté visible y diga `Login`.
 4. Valida que los campos `Username` y `Password` estén visibles.
 
 Si alguna de estas validaciones falla, la aplicación no está en condiciones de ser probada en profundidad.
@@ -115,7 +131,7 @@ npx playwright test --project=chromium --headed       # un navegador, mostrando 
 
 ### Datos de prueba
 
-Se usa el usuario `standard_user` con la contraseña `secret_sauce`. Son credenciales públicas de práctica que la propia página de Sauce Demo muestra en su pantalla de login; no son datos sensibles. No hace falta ninguna otra configuración.
+Se usa el usuario `standard_user` con la contraseña `secret_sauce`. Son credenciales públicas de práctica que la propia página de Sauce Demo muestra en su pantalla de login; no son datos sensibles. Se leen desde variables de entorno (ver [Variables de entorno](#variables-de-entorno)).
 
 ## Flujo E2E de compra (preentrega 3)
 
@@ -158,9 +174,101 @@ npx playwright show-report
 
 Se provocó un fallo intencional en el flujo E2E y se analizó con Trace Viewer. El análisis está en [docs/diagnostico-preentrega-3.md](docs/diagnostico-preentrega-3.md).
 
+## Arquitectura (preentrega 4)
+
+### Page Object Model
+
+Cada clase de `pages/` recibe la `Page` de Playwright en el constructor, define sus locators una sola vez y expone métodos que representan acciones del usuario:
+
+| Page Object | Locators | Acciones |
+|-------------|----------|----------|
+| `LoginPage` | `username`, `password`, `loginButton` | `goto()`, `login(user, password)` |
+| `InventoryPage` | `title`, `cartBadge`, `cartLink`, `item(name)`, `removeButton(name)` | `addToCart(name)`, `openCart()` |
+| `CartPage` | `itemNames`, `checkoutButton` | `checkout()` |
+| `CheckoutPage` | `itemNames`, `subtotal`, `confirmationHeading` | `fillBuyerInfo(buyer)`, `finish()` |
+
+Los Page Objects no contienen assertions: exponen los locators y el test decide qué validar.
+
+### Fixtures
+
+`fixtures/baseTest.ts` extiende el `test` de Playwright con `test.extend()`. Cada fixture (`loginPage`, `inventoryPage`, `cartPage`, `checkoutPage`) toma la fixture `page`, instancia el Page Object y lo entrega con `use()`. También reexporta `expect`.
+
+```ts
+import { test, expect } from '../fixtures/baseTest';
+
+test('debe iniciar sesión', async ({ page, loginPage }) => {
+  await loginPage.goto();
+  await loginPage.login(env.user, env.password);
+  await expect(page).toHaveURL(/inventory\.html/);
+});
+```
+
+### Variables de entorno
+
+`config/env.ts` carga el archivo `.env` (si existe) con `process.loadEnvFile()` de Node, sin dependencias extra, y expone un objeto `env`. Si una variable no está definida se usa su valor por defecto, así el proyecto funciona sin `.env`.
+
+| Variable | Uso | Valor por defecto |
+|----------|-----|-------------------|
+| `BASE_URL` | `baseURL` de `playwright.config.ts` | `https://www.saucedemo.com/` |
+| `SAUCE_USER` | Usuario de login | `standard_user` |
+| `SAUCE_PASSWORD` | Contraseña de login | `secret_sauce` |
+
+```bash
+cp .env.example .env    # y editar los valores
+# o directamente en la línea de comandos:
+SAUCE_USER=standard_user npx playwright test
+```
+
+`.env` está en `.gitignore`; solo se versiona `.env.example`, que no contiene datos sensibles.
+
+### Ejecutar las pruebas
+
+```bash
+npx playwright test tests/checkout.spec.ts   # test refactorizado
+npx playwright test                          # suite completa
+```
+
+## Refactorización del Módulo 4
+
+**Test seleccionado:** `tests/checkout.spec.ts`, el flujo E2E de compra de la preentrega 3.
+
+**Qué estaba repetido:** el test (y la suite de la preentrega 2) escribía directamente los selectores y los pasos de cada interacción: completar usuario y contraseña y presionar `Login`, buscar la tarjeta de un producto con `getByTestId('inventory-item').filter(...)` para agregarlo, localizar el contador del carrito, y completar uno por uno los campos del comprador. Los mismos locators (`inventory-item-name`, `shopping-cart-badge`) aparecían en varios pasos, y las credenciales estaban fijas en cada archivo.
+
+**Qué se creó:**
+
+- Page Objects `LoginPage`, `InventoryPage`, `CartPage` y `CheckoutPage` en `pages/`.
+- Fixtures `loginPage`, `inventoryPage`, `cartPage` y `checkoutPage` en `fixtures/baseTest.ts`.
+- `config/env.ts` y `.env.example` para `baseURL` y credenciales. `saucedemo.spec.ts` también toma las credenciales de ahí.
+- `sanity.spec.ts` también usa la fixture `loginPage`: se eliminó el selector por ID `#login-button` (feedback de la preentrega 2) y ahora la suite usa solo locators semánticos.
+
+**Antes:**
+
+```ts
+await page.goto('/');
+await page.getByPlaceholder('Username').fill(USER);
+await page.getByPlaceholder('Password').fill(PASSWORD);
+await page.getByRole('button', { name: 'Login' }).click();
+// ...
+const item = page.getByTestId('inventory-item').filter({ hasText: name });
+await item.getByRole('button', { name: 'Add to cart' }).click();
+await expect(item.getByRole('button', { name: 'Remove' })).toBeVisible();
+```
+
+**Después:**
+
+```ts
+await loginPage.goto();
+await loginPage.login(env.user, env.password);
+// ...
+await inventoryPage.addToCart(name);
+await expect(inventoryPage.removeButton(name)).toBeVisible();
+```
+
+**Resultado:** el test ya no contiene selectores; se lee como el escenario de negocio (login → agregar productos → carrito → datos → resumen → confirmación) y conserva todas las assertions originales (URLs, contador `2`, productos del carrito y del resumen, subtotal `$39.98`, mensaje de confirmación y carrito vacío). Si cambia un selector de Sauce Demo, se corrige en un solo Page Object.
+
 ## Reporte de ejecución
 
-Ejecución verificada desde cero (clon limpio → `npm ci` → `npx playwright install chromium firefox` → `npx playwright test`): **16 tests aprobados** (8 tests × Chromium y Firefox).
+Suite completa: **18 tests aprobados** (9 tests × Chromium y Firefox).
 
 ![Reporte HTML de Playwright](docs/reporte.png)
 

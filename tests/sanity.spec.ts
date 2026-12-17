@@ -1,14 +1,13 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/baseTest';
 
-test('la página de login de Sauce Demo carga correctamente', async ({ page }) => {
-  await page.goto('/');
+test('la página de login de Sauce Demo carga correctamente', async ({ page, loginPage }) => {
+  await loginPage.goto();
 
   await expect(page).toHaveTitle('Swag Labs');
 
-  const loginButton = page.locator('#login-button');
-  await expect(loginButton).toBeVisible();
-  await expect(loginButton).toHaveValue('Login');
+  await expect(loginPage.loginButton).toBeVisible();
+  await expect(loginPage.loginButton).toHaveValue('Login');
 
-  await expect(page.getByPlaceholder('Username')).toBeVisible();
-  await expect(page.getByPlaceholder('Password')).toBeVisible();
+  await expect(loginPage.username).toBeVisible();
+  await expect(loginPage.password).toBeVisible();
 });

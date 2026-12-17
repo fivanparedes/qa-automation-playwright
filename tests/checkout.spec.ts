@@ -1,61 +1,60 @@
-import { test, expect } from '@playwright/test';
-
-// Credenciales públicas de práctica, publicadas en la propia página de Sauce Demo.
-const USER = 'standard_user';
-const PASSWORD = 'secret_sauce';
+import { test, expect } from '../fixtures/baseTest';
+import { env } from '../config/env';
+import type { Buyer } from '../pages/CheckoutPage';
 
 const PRODUCTS = ['Sauce Labs Backpack', 'Sauce Labs Bike Light'];
+const BUYER: Buyer = { firstName: 'Ana', lastName: 'García', postalCode: '1000' };
 
-test('checkout E2E: login, agregar dos productos al carrito y confirmar la compra', async ({ page }) => {
+test('checkout E2E: login, agregar dos productos al carrito y confirmar la compra', async ({
+  page,
+  loginPage,
+  inventoryPage,
+  cartPage,
+  checkoutPage,
+}) => {
   await test.step('Login con credenciales válidas', async () => {
-    await page.goto('/');
-    await page.getByPlaceholder('Username').fill(USER);
-    await page.getByPlaceholder('Password').fill(PASSWORD);
-    await page.getByRole('button', { name: 'Login' }).click();
+    await loginPage.goto();
+    await loginPage.login(env.user, env.password);
 
     await expect(page).toHaveURL(/inventory\.html/);
-    await expect(page.getByText('Products')).toBeVisible();
+    await expect(inventoryPage.title).toBeVisible();
   });
 
   await test.step('Agregar dos productos al carrito', async () => {
     for (const name of PRODUCTS) {
-      const item = page.getByTestId('inventory-item').filter({ hasText: name });
-      await item.getByRole('button', { name: 'Add to cart' }).click();
-      await expect(item.getByRole('button', { name: 'Remove' })).toBeVisible();
+      await inventoryPage.addToCart(name);
+      await expect(inventoryPage.removeButton(name)).toBeVisible();
     }
 
-    await expect(page.getByTestId('shopping-cart-badge')).toHaveText('2');
+    await expect(inventoryPage.cartBadge).toHaveText('2');
   });
 
   await test.step('Validar el contenido del carrito', async () => {
-    await page.getByTestId('shopping-cart-link').click();
+    await inventoryPage.openCart();
 
     await expect(page).toHaveURL(/cart\.html/);
-    await expect(page.getByTestId('inventory-item-name')).toHaveText(PRODUCTS);
+    await expect(cartPage.itemNames).toHaveText(PRODUCTS);
   });
 
   await test.step('Completar los datos del comprador', async () => {
-    await page.getByRole('button', { name: 'Checkout' }).click();
+    await cartPage.checkout();
 
     await expect(page).toHaveURL(/checkout-step-one\.html/);
-    await page.getByPlaceholder('First Name').fill('Ana');
-    await page.getByPlaceholder('Last Name').fill('García');
-    await page.getByPlaceholder('Zip/Postal Code').fill('1000');
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await checkoutPage.fillBuyerInfo(BUYER);
   });
 
   await test.step('Revisar el resumen de la orden', async () => {
     await expect(page).toHaveURL(/checkout-step-two\.html/);
-    await expect(page.getByTestId('inventory-item-name')).toHaveText(PRODUCTS);
+    await expect(checkoutPage.itemNames).toHaveText(PRODUCTS);
     // Backpack $29.99 + Bike Light $9.99
-    await expect(page.getByTestId('subtotal-label')).toHaveText('Item total: $39.98');
+    await expect(checkoutPage.subtotal).toHaveText('Item total: $39.98');
 
-    await page.getByRole('button', { name: 'Finish' }).click();
+    await checkoutPage.finish();
   });
 
   await test.step('Verificar la confirmación de la compra', async () => {
     await expect(page).toHaveURL(/checkout-complete\.html/);
-    await expect(page.getByRole('heading', { name: 'Thank you for your order!' })).toBeVisible();
-    await expect(page.getByTestId('shopping-cart-badge')).toHaveCount(0);
+    await expect(checkoutPage.confirmationHeading).toBeVisible();
+    await expect(inventoryPage.cartBadge).toHaveCount(0);
   });
 });
